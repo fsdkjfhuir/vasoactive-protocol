@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>循環作動薬 疾患別投与プロトコルガイド | Vasoactive Protocol &amp; Calculator</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Top Header -->
+  <header class="top-header">
+    <div class="header-inner">
+      <div class="brand-block">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+          </svg>
+        </div>
+        <div>
+          <h1>循環作動薬 疾患別投与プロトコルガイド</h1>
+          <p class="header-sub">昇圧剤・強心薬・抗不整脈薬・降圧/血管拡張薬 — 患者状態連動プロトコル＆γ⇔mL/hr自動計算</p>
+        </div>
+      </div>
+      <div class="header-right">
+        <span class="header-pill">SSCG / JCS / ACLS / JSH 準拠</span>
+        <span class="header-pill neutral">成人ICU・救急向け</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Clinical Disclaimer -->
+  <div class="disclaimer-bar" role="note">
+    <div class="disclaimer-inner">
+      <span>⚠️</span>
+      <span>本ツールは医療従事者向けの臨床意思決定支援・計算補助です。実際の投与量・希釈組成・適応外使用の判断は、必ず各施設の標準プロトコル・添付文書および患者の最新バイタル・検査値に基づき担当医の責任で確認してください。</span>
+    </div>
+  </div>
+
+  <!-- Main Navigation Strip -->
+  <nav class="nav-strip" aria-label="メイン機能切替">
+    <div class="nav-strip-inner">
+      <div class="main-tabs" role="tablist">
+        <button class="main-tab-btn active" data-tab="protocol" role="tab" aria-selected="true">
+          <span>📋</span> 疾患別プロトコル
+        </button>
+        <button class="main-tab-btn" data-tab="catalog" role="tab" aria-selected="false">
+          <span>🧮</span> 全薬剤 γ ⇔ mL/hr 計算
+        </button>
+        <button class="main-tab-btn" data-tab="settings" role="tab" aria-selected="false">
+          <span>⚙️</span> 施設組成カスタム設定
+        </button>
+      </div>
+      <div id="navPatientSummary" class="nav-patient-summary"></div>
+    </div>
+  </nav>
+
+  <!-- Workspace -->
+  <main class="workspace">
+    <!-- Left Sidebar: Patient Parameters -->
+    <aside class="patient-panel" aria-label="患者情報入力パネル">
+      <div class="panel-header">
+        <div class="panel-title-row">
+          <span>🩺</span>
+          <h2>患者パラメータ入力</h2>
+        </div>
+        <button id="btnResetPatient" class="btn-ghost-sm" type="button">リセット</button>
+      </div>
+
+      <!-- Case Presets -->
+      <div>
+        <div class="section-micro-label">代表的シナリオ（ワンクリック試用）</div>
+        <div id="presetChips" class="preset-chips"></div>
+      </div>
+
+      <!-- Core Numeric Inputs -->
+      <div class="input-grid">
+        <div class="field-row-2">
+          <div class="field-group">
+            <label for="inputWeight">体重 (実測)</label>
+            <div class="input-with-unit">
+              <input id="inputWeight" type="number" min="20" max="200" step="1" value="60" />
+              <span class="unit">kg</span>
+            </div>
+          </div>
+          <div class="field-group">
+            <label for="inputHr">心拍数 (HR)</label>
+            <div class="input-with-unit">
+              <input id="inputHr" type="number" min="20" max="260" step="1" value="105" />
+              <span class="unit">bpm</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="field-row-2">
+          <div class="field-group">
+            <label for="inputSbp">収縮期血圧 (SBP)</label>
+            <div class="input-with-unit">
+              <input id="inputSbp" type="number" min="40" max="280" step="1" value="84" />
+              <span class="unit">mmHg</span>
+            </div>
+          </div>
+          <div class="field-group">
+            <label for="inputDbp">拡張期血圧 (DBP)</label>
+            <div class="input-with-unit">
+              <input id="inputDbp" type="number" min="20" max="180" step="1" value="48" />
+              <span class="unit">mmHg</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Hemodynamic Metrics -->
+        <div class="hemo-metrics-card">
+          <div class="hemo-top-row">
+            <span class="hemo-title">リアルタイム血行動態指標</span>
+            <span id="hemoStatusTag" class="section-micro-label" style="margin:0"></span>
+          </div>
+          <div class="hemo-grid">
+            <div id="cellMap" class="hemo-cell">
+              <div class="hemo-cell-label">MAP (平均血圧)</div>
+              <div id="valMap" class="hemo-cell-val">60 <small>mmHg</small></div>
+            </div>
+            <div id="cellPp" class="hemo-cell">
+              <div class="hemo-cell-label">脈圧 (PP)</div>
+              <div id="valPp" class="hemo-cell-val">36 <small>mmHg</small></div>
+            </div>
+            <div id="cellSi" class="hemo-cell">
+              <div class="hemo-cell-label">Shock Index</div>
+              <div id="valSi" class="hemo-cell-val">1.25</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- LVEF -->
+        <div class="field-group">
+          <label>左室駆出率 (LVEF / 心機能)</label>
+          <div class="segmented-control cols-3" data-field="lvef">
+            <button type="button" data-val="preserved" class="active">保持 ≥40%</button>
+            <button type="button" data-val="reduced">低下 &lt;40%</button>
+            <button type="button" data-val="unknown">不明</button>
+          </div>
+        </div>
+
+        <!-- Venous Route -->
+        <div class="field-group">
+          <label>静脈ルート状況</label>
+          <div class="segmented-control" data-field="route">
+            <button type="button" data-val="piv" class="active">末梢静脈 (PIV)</button>
+            <button type="button" data-val="cvc">中心静脈 (CVC)</button>
+          </div>
+        </div>
+
+        <!-- Renal Function -->
+        <div class="field-group">
+          <label>腎機能目安 (eGFR / CrCl)</label>
+          <div class="segmented-control cols-3" data-field="renal">
+            <button type="button" data-val="normal" class="active">正常 ≥60</button>
+            <button type="button" data-val="moderate">低下 30–59</button>
+            <button type="button" data-val="severe">高度 &lt;30/HD</button>
+          </div>
+        </div>
+
+        <!-- Clinical Risk Flags -->
+        <div class="field-group">
+          <label>重要な既往・併用薬・特殊病態（複数選択可）</label>
+          <div id="flagsGrid" class="flags-grid">
+            <button type="button" class="flag-chip" data-flag="asthma">喘息 / COPD</button>
+            <button type="button" class="flag-chip" data-flag="betaBlocker">β遮断薬 内服中</button>
+            <button type="button" class="flag-chip" data-flag="pde5">PDE5阻害薬 48h内</button>
+            <button type="button" class="flag-chip" data-flag="rvInfarct">右室梗塞 疑い</button>
+            <button type="button" class="flag-chip" data-flag="qtProlonged">QT延長 ≥480ms</button>
+            <button type="button" class="flag-chip" data-flag="wpw">WPW症候群 疑い</button>
+            <button type="button" class="flag-chip" data-flag="tbi">頭部外傷 合併</button>
+            <button type="button" class="flag-chip" data-flag="pregnant">妊娠中</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Right Content Area -->
+    <section class="content-pane">
+      <!-- TAB 1: Disease Protocol View -->
+      <div id="tabProtocol">
+        <div class="selector-card">
+          <div id="diseaseGroupTabs" class="group-tabs"></div>
+          <div id="diseasePillGrid" class="disease-pill-grid"></div>
+        </div>
+        <div id="protocolOutput" class="protocol-card" style="margin-top: 14px;"></div>
+      </div>
+
+      <!-- TAB 2: All Drugs & Gamma Calculator View -->
+      <div id="tabCatalog" class="hidden">
+        <div class="controls-card">
+          <input id="drugSearchInput" class="search-input" type="search" placeholder="薬剤名・商品名・略号（例：ノルアド、NA、オノアクト、ニカルジピン、アミオダロン）で検索..." />
+          <div id="drugCategoryTabs" class="group-tabs"></div>
+        </div>
+        <div id="drugCatalogGrid" class="drug-catalog-grid" style="margin-top: 14px;"></div>
+      </div>
+
+      <!-- TAB 3: Institution Formulation Customization -->
+      <div id="tabSettings" class="hidden">
+        <div class="settings-card">
+          <div class="protocol-head">
+            <div>
+              <h2>自施設の標準希釈組成カスタマイズ</h2>
+              <p class="protocol-summary">各薬剤のデフォルト希釈（総薬剤量 / 総液量）を変更すると、疾患別プロトコルおよび早見表の流速（mL/hr）へ即時反映され、ブラウザに自動保存されます。</p>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button id="btnExportConfig" class="btn-ghost-sm" type="button">📤 設定JSONをコピー</button>
+              <button id="btnImportConfig" class="btn-ghost-sm" type="button">📥 設定JSONを読込</button>
+              <button id="btnResetMixes" class="btn-ghost-sm" type="button">↺ 標準プリセットに戻す</button>
+            </div>
+          </div>
+          <div class="settings-table-wrap">
+            <table class="settings-table">
+              <thead>
+                <tr>
+                  <th>薬剤名</th>
+                  <th>投与単位</th>
+                  <th>プリセット選択</th>
+                  <th>カスタム薬剤量</th>
+                  <th>カスタム総液量 (mL)</th>
+                  <th>現在濃度</th>
+                </tr>
+              </thead>
+              <tbody id="settingsTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Drug Detail & Interactive Bidirectional Calculator Modal -->
+  <div id="drugModalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalDrugTitle">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <div>
+          <div id="modalBadges" style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:4px;"></div>
+          <h2 id="modalDrugTitle"></h2>
+          <div id="modalDrugSub" class="protocol-sub"></div>
+        </div>
+        <button id="btnCloseModal" class="modal-close-btn" type="button" aria-label="閉じる">✕</button>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="./data-drugs.js"></script>
+  <script src="./data-protocols.js"></script>
+  <script src="./data-evidence.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
